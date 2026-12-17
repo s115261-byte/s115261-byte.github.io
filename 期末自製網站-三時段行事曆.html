@@ -1,1 +1,2027 @@
 
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>三時段週行事曆 | 專屬時間規劃</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-page: #f8fafc;
+      --bg-surface: #ffffff;
+      --bg-surface-alpha: rgba(255, 255, 255, 0.92);
+      --bg-muted: #f1f5f9;
+      --bg-muted-alpha: rgba(248, 250, 252, 0.85);
+      --text-primary: #0f172a;
+      --text-secondary: #475569;
+      --text-muted: #64748b;
+      --border-color: #e2e8f0;
+      --wheel-highlight: rgba(79, 70, 229, 0.1);
+      --wheel-border: rgba(79, 70, 229, 0.35);
+      --calendar-font-size: 14px;
+    }
+
+    body {
+      font-family: 'Inter', 'Noto Sans TC', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--bg-page);
+      color: var(--text-primary);
+      background-size: cover;
+      background-position: center;
+      background-attachment: fixed;
+      transition: background-color 0.2s ease, color 0.2s ease;
+    }
+
+    .calendar-text-scale {
+      font-size: var(--calendar-font-size);
+    }
+
+    .surface-card {
+      background-color: var(--bg-surface-alpha);
+      border-color: var(--border-color);
+      color: var(--text-primary);
+      backdrop-filter: blur(10px);
+    }
+
+    .surface-solid {
+      background-color: var(--bg-surface);
+      border-color: var(--border-color);
+      color: var(--text-primary);
+    }
+
+    .surface-muted {
+      background-color: var(--bg-muted-alpha);
+      border-color: var(--border-color);
+    }
+
+    .text-primary-theme { color: var(--text-primary); }
+    .text-secondary-theme { color: var(--text-secondary); }
+    .text-muted-theme { color: var(--text-muted); }
+    .border-theme { border-color: var(--border-color); }
+
+    .input-theme {
+      background-color: var(--bg-surface);
+      border-color: var(--border-color);
+      color: var(--text-primary);
+    }
+    body.is-dark-surface input[type="date"],
+    body.is-dark-surface input[type="time"] {
+      color-scheme: dark;
+    }
+
+    .task-card {
+      transition: transform 0.14s ease, box-shadow 0.14s ease, opacity 0.14s ease;
+    }
+    .task-card:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 4px 12px rgba(15, 23, 42, 0.12);
+    }
+    .slot-cell:hover .add-task-btn {
+      opacity: 1;
+    }
+
+    /* Scroll Wheel Picker */
+    .wheel-col {
+      height: 120px;
+      overflow-y: auto;
+      scroll-snap-type: y mandatory;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .wheel-col::-webkit-scrollbar { display: none; }
+    .wheel-spacer { height: 44px; flex-shrink: 0; }
+    .wheel-item {
+      height: 32px;
+      scroll-snap-align: center;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      user-select: none;
+      transition: color 0.12s ease, transform 0.12s ease;
+      color: var(--text-muted);
+    }
+    .wheel-item.active {
+      color: var(--text-primary);
+      font-weight: 700;
+      transform: scale(1.08);
+    }
+    .wheel-center-band {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      top: 50%;
+      height: 32px;
+      transform: translateY(-50%);
+      background-color: var(--wheel-highlight);
+      border-top: 1px solid var(--wheel-border);
+      border-bottom: 1px solid var(--wheel-border);
+      border-radius: 8px;
+      pointer-events: none;
+    }
+
+    /* Custom scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col relative">
+  <!-- Background Overlay when custom image is active -->
+  <div id="bgOverlayLayer" class="fixed inset-0 pointer-events-none z-0 hidden"></div>
+
+  <!-- Top Navigation & Calendar Controls -->
+  <header class="sticky top-0 z-30 surface-card border-b shadow-sm">
+    <div class="max-w-[1600px] mx-auto px-3 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <rect x="3" y="4" width="18" height="18" rx="2" ry="2"></rect>
+            <line x1="16" y1="2" x2="16" y2="6"></line>
+            <line x1="8" y1="2" x2="8" y2="6"></line>
+            <line x1="3" y1="10" x2="21" y2="10"></line>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="flex items-center gap-2 flex-wrap">
+            <h1 id="weekTitle" class="text-base sm:text-lg font-bold text-primary-theme tracking-tight truncate">
+              2026年 12月
+            </h1>
+            <span id="weekRangeBadge" class="text-xs font-medium px-2 py-0.5 rounded-full surface-muted text-secondary-theme border border-theme">
+              12/14 – 12/20
+            </span>
+          </div>
+          <p class="text-xs text-muted-theme hidden sm:block">
+            西元週曆・早／午（自由時段）／晚三時段任務規劃
+          </p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 flex-wrap">
+        <div class="inline-flex items-center rounded-lg border border-theme surface-muted p-0.5">
+          <button id="prevWeekBtn" type="button" title="上一週"
+            class="px-2.5 py-1.5 text-xs sm:text-sm font-medium text-secondary-theme hover:opacity-80 rounded-md transition flex items-center gap-1">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            <span class="hidden sm:inline">上週</span>
+          </button>
+          <button id="todayBtn" type="button"
+            class="px-3 py-1.5 text-xs sm:text-sm font-semibold text-indigo-500 hover:opacity-80 rounded-md transition">
+            本週
+          </button>
+          <button id="nextWeekBtn" type="button" title="下一週"
+            class="px-2.5 py-1.5 text-xs sm:text-sm font-medium text-secondary-theme hover:opacity-80 rounded-md transition flex items-center gap-1">
+            <span class="hidden sm:inline">下週</span>
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+          </button>
+        </div>
+
+        <div class="relative flex items-center">
+          <label for="jumpDateInput" class="sr-only">跳轉至西元日期</label>
+          <input id="jumpDateInput" type="date"
+            class="input-theme px-2.5 py-1.5 text-xs sm:text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500"
+            title="選擇西元年月日跳轉至該週" />
+        </div>
+
+        <button id="quickAddTaskBtn" type="button"
+          class="px-3 py-1.5 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition flex items-center gap-1.5">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+          <span>新增任務</span>
+        </button>
+
+        <button id="openSlotSettingsBtn" type="button"
+          class="input-theme px-3 py-1.5 text-xs sm:text-sm font-medium border hover:opacity-90 rounded-lg transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-muted-theme" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path stroke-linecap="round" stroke-linejoin="round" d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 010 2.83 2 2 0 01-2.83 0l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 01-2 2 2 2 0 01-2-2v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 01-2.83 0 2 2 0 010-2.83l.06-.06a1.65 1.65 0 00.33-1.82 1.65 1.65 0 00-1.51-1H3a2 2 0 01-2-2 2 2 0 012-2h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 010-2.83 2 2 0 012.83 0l.06.06a1.65 1.65 0 001.82.33H9a1.65 1.65 0 001-1.51V3a2 2 0 012-2 2 2 0 012 2v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 012.83 0 2 2 0 010 2.83l-.06.06a1.65 1.65 0 00-.33 1.82V9a1.65 1.65 0 001.51 1H21a2 2 0 012 2 2 2 0 01-2 2h-.09a1.65 1.65 0 00-1.51 1z"></path>
+          </svg>
+          <span>時段設定</span>
+        </button>
+
+        <button id="openAuthModalBtn" type="button"
+          class="input-theme px-3 py-1.5 text-xs sm:text-sm font-medium border hover:opacity-90 rounded-lg transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-indigo-500" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/>
+          </svg>
+          <span id="authBtnLabel">登入 / 註冊</span>
+        </button>
+
+        <button id="openThemeModalBtn" type="button"
+          class="input-theme px-3 py-1.5 text-xs sm:text-sm font-medium border hover:opacity-90 rounded-lg transition flex items-center gap-1.5">
+          <svg class="w-4 h-4 text-muted-theme" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"/>
+          </svg>
+          <span>主題 / 背景</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Summary Bar -->
+  <div class="relative z-10 max-w-[1600px] w-full mx-auto px-3 sm:px-6 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+    <div id="weekStats" class="flex items-center gap-3 flex-wrap"></div>
+    <div class="flex items-center gap-2 flex-wrap">
+      <span id="autoSaveStatus" class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-card border font-medium text-emerald-500 transition">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+        <span>已自動儲存</span>
+      </span>
+      <div class="hidden sm:flex items-center gap-2 text-muted-theme surface-card px-2.5 py-1 rounded-lg border">
+        <span>點擊任意時段即可新增多項任務，所有變更皆會自動儲存</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main Calendar Container -->
+  <main class="relative z-10 max-w-[1600px] w-full mx-auto px-3 sm:px-6 pb-10 flex-1 calendar-text-scale">
+    <div id="desktopCalendar" class="hidden lg:block surface-card rounded-2xl border shadow-sm overflow-hidden"></div>
+    <div id="mobileCalendar" class="lg:hidden space-y-5"></div>
+  </main>
+
+  <!-- Task Add/Edit Modal -->
+  <div id="taskModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="surface-solid rounded-2xl shadow-xl border w-full max-w-md overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-theme flex items-center justify-between shrink-0">
+        <h2 id="taskModalTitle" class="text-base font-bold text-primary-theme">新增任務</h2>
+        <button id="closeTaskModalBtn" type="button" class="p-1 rounded-lg text-muted-theme hover:opacity-80">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="taskForm" class="p-5 space-y-4 overflow-y-auto">
+        <input type="hidden" id="taskEditId" />
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="taskDateInput" class="block text-xs font-semibold text-secondary-theme mb-1">日期（西元）</label>
+            <input id="taskDateInput" type="date" required
+              class="input-theme w-full px-3 py-2 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="taskSlotSelect" class="block text-xs font-semibold text-secondary-theme mb-1">時間段</label>
+            <select id="taskSlotSelect" required
+              class="input-theme w-full px-3 py-2 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500">
+            </select>
+          </div>
+        </div>
+
+        <div>
+          <label for="taskTitleInput" class="block text-xs font-semibold text-secondary-theme mb-1">任務名稱 <span class="text-rose-500">*</span></label>
+          <input id="taskTitleInput" type="text" required maxlength="80" placeholder="例如：專案會議、健身運動、閱讀..."
+            class="input-theme w-full px-3 py-2 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+
+        <!-- Optional 3-Star Importance -->
+        <div class="flex items-center justify-between rounded-xl border border-theme surface-muted px-3 py-2.5">
+          <div>
+            <div class="text-xs font-semibold text-secondary-theme">重要程度（選填）</div>
+            <div class="text-[11px] text-muted-theme">未點選則不顯示星星，再點一次可取消</div>
+          </div>
+          <div id="starRatingGroup" class="flex items-center gap-1">
+            <button type="button" data-star="1" title="1 顆星" class="star-btn p-1 transition hover:scale-110">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+            </button>
+            <button type="button" data-star="2" title="2 顆星" class="star-btn p-1 transition hover:scale-110">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+            </button>
+            <button type="button" data-star="3" title="3 顆星" class="star-btn p-1 transition hover:scale-110">
+              <svg class="w-6 h-6" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.8"><path stroke-linecap="round" stroke-linejoin="round" d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>
+            </button>
+          </div>
+        </div>
+
+        <!-- Scroll-Wheel Sub-Time Picker -->
+        <div class="rounded-xl border border-theme surface-muted p-3 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <label class="inline-flex items-center gap-2 text-xs font-semibold text-secondary-theme cursor-pointer">
+              <input id="enableSubTimeCheckbox" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
+              <span>設定細部時間（滾輪選擇）</span>
+            </label>
+            <span id="slotRangeHint" class="text-[11px] font-medium text-indigo-500"></span>
+          </div>
+
+          <div id="wheelPickerContainer" class="hidden space-y-2 pt-1">
+            <div class="text-center text-xs font-semibold text-primary-theme py-1 px-2 rounded-lg surface-solid border border-theme">
+              已選時間：<span id="wheelPreviewText" class="text-indigo-500">09:00 - 10:00</span>
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <div class="text-[11px] font-semibold text-muted-theme text-center mb-1">開始時間</div>
+                <div class="relative grid grid-cols-2 rounded-xl surface-solid border border-theme overflow-hidden">
+                  <div class="wheel-center-band"></div>
+                  <div id="wheelStartHour" class="wheel-col"></div>
+                  <div id="wheelStartMin" class="wheel-col"></div>
+                </div>
+              </div>
+              <div>
+                <div class="text-[11px] font-semibold text-muted-theme text-center mb-1">結束時間</div>
+                <div class="relative grid grid-cols-2 rounded-xl surface-solid border border-theme overflow-hidden">
+                  <div class="wheel-center-band"></div>
+                  <div id="wheelEndHour" class="wheel-col"></div>
+                  <div id="wheelEndMin" class="wheel-col"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <label for="taskNoteInput" class="block text-xs font-semibold text-secondary-theme mb-1">備註（選填）</label>
+          <textarea id="taskNoteInput" rows="2" maxlength="200" placeholder="補充說明、地點或注意事項..."
+            class="input-theme w-full px-3 py-2 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 resize-none"></textarea>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-semibold text-secondary-theme">任務顏色</label>
+            <div class="flex items-center gap-1.5">
+              <span class="text-xs text-muted-theme">自訂色碼</span>
+              <input id="taskColorCustom" type="color" value="#4f46e5"
+                class="w-6 h-6 rounded cursor-pointer border border-theme p-0 bg-transparent" />
+            </div>
+          </div>
+          <div id="taskColorSwatches" class="flex flex-wrap gap-2"></div>
+        </div>
+
+        <div class="pt-2 flex items-center justify-between gap-2 border-t border-theme">
+          <button id="deleteTaskModalBtn" type="button"
+            class="hidden px-3 py-2 text-xs sm:text-sm font-medium text-rose-500 hover:bg-rose-500/10 rounded-xl transition">
+            刪除任務
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="cancelTaskModalBtn" type="button"
+              class="px-4 py-2 text-xs sm:text-sm font-medium text-secondary-theme hover:opacity-80 rounded-xl transition">
+              取消
+            </button>
+            <button type="submit"
+              class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition">
+              儲存任務
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Time Slot Settings Modal -->
+  <div id="slotSettingsModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="surface-solid rounded-2xl shadow-xl border w-full max-w-lg overflow-hidden max-h-[90vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-theme flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base font-bold text-primary-theme">調整三個時間段設定</h2>
+          <p class="text-xs text-muted-theme mt-0.5">可自訂各時段名稱、起訖時間、自由時段標記與主題色</p>
+        </div>
+        <button id="closeSlotSettingsBtn" type="button" class="p-1 rounded-lg text-muted-theme hover:opacity-80">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <form id="slotSettingsForm" class="p-5 space-y-4 overflow-y-auto">
+        <div id="slotSettingsList" class="space-y-4"></div>
+        <div class="pt-3 border-t border-theme flex flex-wrap items-center justify-between gap-2">
+          <button id="resetSlotsBtn" type="button"
+            class="px-3 py-2 text-xs sm:text-sm font-medium text-secondary-theme hover:opacity-80 rounded-xl transition">
+            恢復預設時段
+          </button>
+          <div class="flex items-center gap-2 ml-auto">
+            <button id="cancelSlotSettingsBtn" type="button"
+              class="px-4 py-2 text-xs sm:text-sm font-medium text-secondary-theme hover:opacity-80 rounded-xl transition">
+              取消
+            </button>
+            <button type="submit"
+              class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition">
+              套用設定
+            </button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Theme, Color, Font & Background Settings Modal -->
+  <div id="themeModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="surface-solid rounded-2xl shadow-xl border w-full max-w-lg overflow-hidden max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-theme flex items-center justify-between shrink-0">
+        <div>
+          <h2 class="text-base font-bold text-primary-theme">主題配色、字體與背景設定</h2>
+          <p class="text-xs text-muted-theme mt-0.5">原始與 5 種建議配色可一鍵切換，也能自由調整色板與字體</p>
+        </div>
+        <button id="closeThemeModalBtn" type="button" class="p-1 rounded-lg text-muted-theme hover:opacity-80">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+      <div class="p-5 space-y-5 overflow-y-auto">
+        <!-- Original + 5 Suggested Presets Together -->
+        <div>
+          <div class="text-xs font-semibold text-secondary-theme mb-2">配色方案（原始設定 + 5 種建議配色）</div>
+          <div id="themePresetGrid" class="grid grid-cols-2 sm:grid-cols-3 gap-2">
+            <!-- Rendered by JS -->
+          </div>
+        </div>
+
+        <!-- Custom Background Color & Text Color Palettes -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-theme">
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-secondary-theme">自訂背景顏色</span>
+              <input id="customBgColorPicker" type="color" class="w-6 h-6 rounded cursor-pointer border border-theme p-0 bg-transparent" />
+            </div>
+            <div id="bgColorPalette" class="flex flex-wrap gap-1.5"></div>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-xs font-semibold text-secondary-theme">自訂文字顏色</span>
+              <input id="customTextColorPicker" type="color" class="w-6 h-6 rounded cursor-pointer border border-theme p-0 bg-transparent" />
+            </div>
+            <div id="textColorPalette" class="flex flex-wrap gap-1.5"></div>
+          </div>
+        </div>
+
+        <!-- Font Size Control -->
+        <div class="pt-3 border-t border-theme">
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-xs font-semibold text-secondary-theme">文字大小</span>
+            <span id="fontSizeValue" class="text-xs font-bold text-indigo-500">14px</span>
+          </div>
+          <div class="flex items-center gap-3">
+            <input id="fontSizeRange" type="range" min="12" max="18" step="1" value="14"
+              class="flex-1 accent-indigo-600 cursor-pointer" />
+            <div id="fontSizeQuickBtns" class="inline-flex rounded-lg border border-theme overflow-hidden text-xs">
+              <button type="button" data-size="12" class="px-2 py-1 hover:opacity-80">小</button>
+              <button type="button" data-size="14" class="px-2 py-1 border-l border-theme hover:opacity-80">中</button>
+              <button type="button" data-size="16" class="px-2 py-1 border-l border-theme hover:opacity-80">大</button>
+              <button type="button" data-size="18" class="px-2 py-1 border-l border-theme hover:opacity-80">特大</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Background Image Upload, Paste & URL -->
+        <div class="space-y-3 pt-3 border-t border-theme">
+          <div class="text-xs font-semibold text-secondary-theme">背景圖片（上傳、貼上或網址）</div>
+
+          <!-- Paste Dropzone -->
+          <div id="bgPasteZone" tabindex="0"
+            class="p-3 rounded-xl border border-dashed border-indigo-400/70 surface-muted text-center cursor-pointer focus:outline-none focus:ring-2 focus:ring-indigo-500 transition">
+            <div class="text-xs font-semibold text-indigo-500">點此處後按 Ctrl+V / Cmd+V 直接貼上剪貼簿圖片</div>
+            <div class="text-[11px] text-muted-theme mt-0.5">支援截圖或複製的圖片（開啟此視窗時也可直接貼上）</div>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <label for="bgFileInput"
+              class="flex-1 cursor-pointer px-3 py-2 text-xs sm:text-sm font-medium text-center rounded-xl border border-theme input-theme hover:opacity-90 transition">
+              選擇本機圖片檔案
+            </label>
+            <input id="bgFileInput" type="file" accept="image/*" class="hidden" />
+            <button id="clearBgBtn" type="button"
+              class="px-3 py-2 text-xs sm:text-sm font-medium text-rose-500 border border-theme hover:bg-rose-500/10 rounded-xl transition">
+              移除背景
+            </button>
+          </div>
+
+          <div class="flex items-center gap-2">
+            <input id="bgUrlInput" type="url" placeholder="或貼上圖片網址 (https://...)"
+              class="input-theme flex-1 px-3 py-1.5 text-xs sm:text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <button id="applyBgUrlBtn" type="button"
+              class="px-3 py-1.5 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl transition shrink-0">
+              套用
+            </button>
+          </div>
+
+          <div>
+            <div class="flex items-center justify-between text-xs text-muted-theme mb-1">
+              <span>背景遮罩濃度（提升文字清晰度）</span>
+              <span id="bgOverlayValue">45%</span>
+            </div>
+            <input id="bgOverlayRange" type="range" min="0" max="85" step="5" value="45"
+              class="w-full accent-indigo-600 cursor-pointer" />
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Anonymous Account Auth Modal -->
+  <div id="authModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/60 backdrop-blur-xs p-4">
+    <div class="surface-solid rounded-2xl shadow-xl border w-full max-w-md overflow-hidden">
+      <div class="px-5 py-4 border-b border-theme flex items-center justify-between">
+        <div>
+          <h2 id="authModalTitle" class="text-base font-bold text-primary-theme">匿名帳號存取</h2>
+          <p class="text-xs text-muted-theme mt-0.5">無需任何個資，僅以自訂帳號與密碼儲存個人行程</p>
+        </div>
+        <button id="closeAuthModalBtn" type="button" class="p-1 rounded-lg text-muted-theme hover:opacity-80">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Logged-out View: Login / Register Tabs -->
+      <div id="authLoggedOutView" class="p-5 space-y-4">
+        <div class="grid grid-cols-2 rounded-xl surface-muted p-1 border border-theme">
+          <button id="tabLoginBtn" type="button" class="py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition bg-indigo-600 text-white">
+            帳號登入
+          </button>
+          <button id="tabRegisterBtn" type="button" class="py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition text-secondary-theme">
+            註冊匿名帳號
+          </button>
+        </div>
+
+        <form id="authForm" class="space-y-3.5">
+          <div>
+            <label for="authUsernameInput" class="block text-xs font-semibold text-secondary-theme mb-1">匿名帳號代號</label>
+            <input id="authUsernameInput" type="text" required minlength="2" maxlength="30" autocomplete="username"
+              placeholder="例如：owl_2026（免填信箱或姓名）"
+              class="input-theme w-full px-3 py-2 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div>
+            <label for="authPasswordInput" class="block text-xs font-semibold text-secondary-theme mb-1">密碼</label>
+            <input id="authPasswordInput" type="password" required minlength="4" maxlength="50" autocomplete="current-password"
+              placeholder="至少 4 碼"
+              class="input-theme w-full px-3 py-2 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+          </div>
+          <div id="authConfirmGroup" class="hidden space-y-3">
+            <div>
+              <label for="authPasswordConfirmInput" class="block text-xs font-semibold text-secondary-theme mb-1">確認密碼</label>
+              <input id="authPasswordConfirmInput" type="password" minlength="4" maxlength="50" autocomplete="new-password"
+                placeholder="再次輸入密碼"
+                class="input-theme w-full px-3 py-2 text-sm border rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            </div>
+            <label class="inline-flex items-center gap-2 text-xs text-secondary-theme cursor-pointer">
+              <input id="migrateGuestCheckbox" type="checkbox" checked class="rounded text-indigo-600 focus:ring-indigo-500" />
+              <span>將目前訪客畫面的行程與設定複製到新帳號</span>
+            </label>
+          </div>
+
+          <div id="authErrorMsg" class="hidden text-xs font-medium text-rose-500 bg-rose-500/10 border border-rose-500/30 rounded-lg px-3 py-2"></div>
+
+          <button id="authSubmitBtn" type="submit"
+            class="w-full py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition">
+            登入
+          </button>
+        </form>
+      </div>
+
+      <!-- Logged-in View: Account Info, Backup & Logout -->
+      <div id="authLoggedInView" class="hidden p-5 space-y-4">
+        <div class="p-3.5 rounded-xl surface-muted border border-theme flex items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5 min-w-0">
+            <div class="w-9 h-9 rounded-full bg-indigo-600 text-white flex items-center justify-center font-bold text-sm shrink-0">
+              @
+            </div>
+            <div class="min-w-0">
+              <div id="loggedInUsername" class="text-sm font-bold text-primary-theme truncate"></div>
+              <div class="text-[11px] text-emerald-500 font-medium">已登入・資料自動儲存於本機瀏覽器</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="space-y-2 pt-1">
+          <div class="text-xs font-semibold text-secondary-theme">跨裝置備份（JSON 檔案）</div>
+          <div class="grid grid-cols-2 gap-2">
+            <button id="exportDataBtn" type="button"
+              class="px-3 py-2 text-xs font-semibold rounded-xl border border-theme input-theme hover:opacity-90 transition">
+              匯出行程備份
+            </button>
+            <label for="importDataInput"
+              class="cursor-pointer px-3 py-2 text-xs font-semibold text-center rounded-xl border border-theme input-theme hover:opacity-90 transition">
+              匯入備份還原
+            </label>
+            <input id="importDataInput" type="file" accept=".json,application/json" class="hidden" />
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-theme flex items-center justify-between gap-2">
+          <button id="deleteAccountBtn" type="button"
+            class="px-3 py-2 text-xs font-medium text-rose-500 hover:bg-rose-500/10 rounded-xl transition">
+            刪除匿名帳號
+          </button>
+          <button id="logoutBtn" type="button"
+            class="px-4 py-2 text-xs sm:text-sm font-semibold text-white bg-slate-700 hover:bg-slate-800 rounded-xl transition">
+            登出
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification -->
+  <div id="toast" class="fixed bottom-5 right-5 z-50 hidden px-4 py-2.5 rounded-xl bg-slate-900 text-white text-sm font-medium shadow-lg border border-slate-700 transition-opacity">
+  </div>
+
+  <script>
+    (function () {
+      const ACCOUNTS_KEY = 'tri_slot_accounts_v1';
+      const SESSION_KEY = 'tri_slot_active_user_v1';
+      const GUEST_DATA_KEY = 'tri_slot_weekly_calendar_v3';
+
+      const memStore = {};
+      let localStorageAvailable = true;
+      const safeStorage = {
+        get(k) {
+          try {
+            const v = localStorage.getItem(k);
+            return v !== null ? v : (memStore[k] ?? null);
+          } catch (e) {
+            localStorageAvailable = false;
+            return memStore[k] ?? null;
+          }
+        },
+        set(k, v) {
+          memStore[k] = v;
+          try {
+            localStorage.setItem(k, v);
+            return true;
+          } catch (e) {
+            localStorageAvailable = false;
+            return false;
+          }
+        },
+        remove(k) {
+          delete memStore[k];
+          try {
+            localStorage.removeItem(k);
+          } catch (e) {
+            localStorageAvailable = false;
+          }
+        }
+      };
+
+      const DEFAULT_SLOTS = [
+        { id: 'morning', name: '上午', startTime: '09:00', endTime: '12:00', isFreeTime: false, color: '#f59e0b' },
+        { id: 'afternoon', name: '下午', startTime: '12:00', endTime: '17:00', isFreeTime: true, color: '#10b981' },
+        { id: 'evening', name: '晚上', startTime: '19:00', endTime: '23:00', isFreeTime: false, color: '#6366f1' }
+      ];
+
+      const THEME_PRESETS = [
+        { id: 'light', name: '白底黑字', tag: '原始設定', bg: '#f8fafc', text: '#0f172a' },
+        { id: 'dark', name: '黑底白字', tag: '原始設定', bg: '#09090b', text: '#fafafa' },
+        { id: 'cream', name: '奶茶暖紙', tag: '建議配色', bg: '#faf6f0', text: '#3f3126' },
+        { id: 'sage', name: '森林薄荷', tag: '建議配色', bg: '#eff6f2', text: '#143326' },
+        { id: 'navy', name: '暮光深藍', tag: '建議配色', bg: '#0f172a', text: '#f1f5f9' },
+        { id: 'lavender', name: '薰衣草霧', tag: '建議配色', bg: '#f5f3ff', text: '#2e1065' },
+        { id: 'charcoal', name: '暖炭灰橘', tag: '建議配色', bg: '#1c1917', text: '#f5f5f4' }
+      ];
+
+      const BG_PALETTE = ['#f8fafc', '#ffffff', '#faf6f0', '#eff6f2', '#f5f3ff', '#fef2f2', '#09090b', '#0f172a', '#1c1917', '#1e1b4b'];
+      const TEXT_PALETTE = ['#0f172a', '#334155', '#3f3126', '#143326', '#2e1065', '#991b1b', '#fafafa', '#e2e8f0', '#fde68a', '#a7f3d0'];
+
+      const COLOR_PRESETS = [
+        { name: '靛藍', hex: '#4f46e5' },
+        { name: '天藍', hex: '#0284c7' },
+        { name: '翡翠', hex: '#059669' },
+        { name: '琥珀', hex: '#d97706' },
+        { name: '珊瑚', hex: '#e11d48' },
+        { name: '紫羅蘭', hex: '#7c3aed' },
+        { name: '青綠', hex: '#0d9488' },
+        { name: '岩灰', hex: '#475569' }
+      ];
+
+      const WEEKDAY_NAMES = ['週一', '週二', '週三', '週四', '週五', '週六', '週日'];
+
+      // --- Date, Time & Color Helpers ---
+      function formatDateISO(date) {
+        const y = date.getFullYear();
+        const m = String(date.getMonth() + 1).padStart(2, '0');
+        const d = String(date.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+
+      function parseDateISO(str) {
+        const [y, m, d] = str.split('-').map(Number);
+        return new Date(y, m - 1, d);
+      }
+
+      function getMondayOfWeek(date) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        const day = d.getDay();
+        const diff = day === 0 ? -6 : 1 - day;
+        d.setDate(d.getDate() + diff);
+        return d;
+      }
+
+      function addDays(date, days) {
+        const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+        d.setDate(d.getDate() + days);
+        return d;
+      }
+
+      function timeToMinutes(hhmm) {
+        const [h, m] = hhmm.split(':').map(Number);
+        return h * 60 + m;
+      }
+
+      function minutesToTime(totalMin) {
+        const clamped = Math.max(0, Math.min(23 * 60 + 59, totalMin));
+        const h = String(Math.floor(clamped / 60)).padStart(2, '0');
+        const m = String(clamped % 60).padStart(2, '0');
+        return `${h}:${m}`;
+      }
+
+      function hexToRgb(hex) {
+        const clean = hex.replace('#', '');
+        if (clean.length !== 6) return { r: 248, g: 250, b: 252 };
+        return {
+          r: parseInt(clean.substring(0, 2), 16),
+          g: parseInt(clean.substring(2, 4), 16),
+          b: parseInt(clean.substring(4, 6), 16)
+        };
+      }
+
+      function hexToRgba(hex, alpha) {
+        const { r, g, b } = hexToRgb(hex);
+        return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+      }
+
+      function isColorDark(hex) {
+        const { r, g, b } = hexToRgb(hex);
+        const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+        return luminance < 0.5;
+      }
+
+      function shiftColor(hex, amount) {
+        const { r, g, b } = hexToRgb(hex);
+        const clamp = (v) => Math.max(0, Math.min(255, v + amount));
+        return '#' + [clamp(r), clamp(g), clamp(b)].map(v => v.toString(16).padStart(2, '0')).join('');
+      }
+
+      function escapeHTML(str) {
+        const div = document.createElement('div');
+        div.textContent = str;
+        return div.innerHTML;
+      }
+
+      // --- State ---
+      let state = {
+        slots: JSON.parse(JSON.stringify(DEFAULT_SLOTS)),
+        tasks: [],
+        currentWeekStart: formatDateISO(getMondayOfWeek(new Date())),
+        themePreset: 'light',
+        bgColor: '#f8fafc',
+        textColor: '#0f172a',
+        fontSize: 14,
+        bgImage: '',
+        bgOverlay: 45
+      };
+
+      let activeUsername = null;
+
+      function getActiveStorageKey() {
+        return activeUsername ? `tri_slot_user_data_${activeUsername}` : GUEST_DATA_KEY;
+      }
+
+      function getDefaultSampleTasks() {
+        const monday = getMondayOfWeek(new Date());
+        return [
+          { id: 'sample-1', date: formatDateISO(monday), slotId: 'morning', title: '週會與進度確認', subTime: '09:30 - 10:30', note: '確認本週優先事項', color: '#4f46e5', importance: 3, completed: false },
+          { id: 'sample-2', date: formatDateISO(monday), slotId: 'morning', title: '回覆重要信件', subTime: '11:00 - 11:45', note: '', color: '#0284c7', importance: 1, completed: true },
+          { id: 'sample-3', date: formatDateISO(addDays(monday, 1)), slotId: 'afternoon', title: '彈性安排：咖啡廳閱讀', subTime: '14:00 - 16:00', note: '自由時段放鬆或個人進修', color: '#059669', importance: 0, completed: false },
+          { id: 'sample-4', date: formatDateISO(addDays(monday, 2)), slotId: 'evening', title: '慢跑與伸展運動', subTime: '19:30 - 20:30', note: '', color: '#e11d48', importance: 2, completed: false },
+          { id: 'sample-5', date: formatDateISO(addDays(monday, 4)), slotId: 'evening', title: '朋友聚餐', subTime: '19:00 - 21:30', note: '記得提前訂位', color: '#d97706', importance: 0, completed: false }
+        ];
+      }
+
+      function resetStateToDefaults(withSamples = true) {
+        state = {
+          slots: JSON.parse(JSON.stringify(DEFAULT_SLOTS)),
+          tasks: withSamples ? getDefaultSampleTasks() : [],
+          currentWeekStart: formatDateISO(getMondayOfWeek(new Date())),
+          themePreset: 'light',
+          bgColor: '#f8fafc',
+          textColor: '#0f172a',
+          fontSize: 14,
+          bgImage: '',
+          bgOverlay: 45
+        };
+      }
+
+      function updateAuthHeaderBadge() {
+        const label = document.getElementById('authBtnLabel');
+        if (label) {
+          label.textContent = activeUsername ? `@${activeUsername}` : '登入 / 註冊';
+        }
+      }
+
+      function loadState() {
+        const savedUser = safeStorage.get(SESSION_KEY);
+        if (savedUser) activeUsername = savedUser;
+
+        updateAuthHeaderBadge();
+        resetStateToDefaults(false);
+
+        try {
+          const key = getActiveStorageKey();
+          const raw = safeStorage.get(key) || (!activeUsername ? (safeStorage.get('tri_slot_weekly_calendar_v2') || safeStorage.get('tri_slot_weekly_calendar_v1')) : null);
+          if (raw) {
+            const parsed = JSON.parse(raw);
+            if (Array.isArray(parsed.slots) && parsed.slots.length === 3) state.slots = parsed.slots;
+            if (Array.isArray(parsed.tasks)) state.tasks = parsed.tasks;
+            if (parsed.currentWeekStart) state.currentWeekStart = parsed.currentWeekStart;
+            if (parsed.themePreset) state.themePreset = parsed.themePreset;
+            if (parsed.bgColor) state.bgColor = parsed.bgColor;
+            if (parsed.textColor) state.textColor = parsed.textColor;
+            if (typeof parsed.fontSize === 'number') state.fontSize = parsed.fontSize;
+            if (typeof parsed.bgImage === 'string') state.bgImage = parsed.bgImage;
+            if (typeof parsed.bgOverlay === 'number') state.bgOverlay = parsed.bgOverlay;
+            if (parsed.theme === 'dark' && !parsed.bgColor) {
+              state.themePreset = 'dark';
+              state.bgColor = '#09090b';
+              state.textColor = '#fafafa';
+            }
+            return;
+          }
+        } catch (e) {}
+
+        if (!activeUsername) {
+          state.tasks = getDefaultSampleTasks();
+          saveState();
+        }
+      }
+
+      function updateAutoSaveIndicator(savedOk = true) {
+        const el = document.getElementById('autoSaveStatus');
+        if (!el) return;
+        const now = new Date();
+        const hh = String(now.getHours()).padStart(2, '0');
+        const mm = String(now.getMinutes()).padStart(2, '0');
+        const ss = String(now.getSeconds()).padStart(2, '0');
+        const target = activeUsername ? `@${activeUsername}` : '本機';
+        if (!localStorageAvailable) {
+          el.innerHTML = `<span class="text-amber-500">已暫存於目前頁面（預覽環境限制本機儲存，建議匯出備份）</span>`;
+          return;
+        }
+        el.innerHTML = savedOk
+          ? `<svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg><span>已自動儲存至${escapeHTML(target)} (${hh}:${mm}:${ss})</span>`
+          : `<span class="text-amber-500">已暫存（部分大型圖片超出本機容量）</span>`;
+      }
+
+      function saveState() {
+        const key = getActiveStorageKey();
+        let savedOk = safeStorage.set(key, JSON.stringify(state));
+        if (!savedOk && localStorageAvailable) {
+          const copy = { ...state, bgImage: state.bgImage.startsWith('data:') ? '' : state.bgImage };
+          safeStorage.set(key, JSON.stringify(copy));
+        }
+        updateAutoSaveIndicator(savedOk);
+      }
+
+      function compressImageDataUrl(dataUrl, callback) {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 1600;
+          let w = img.width;
+          let h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const canvas = document.createElement('canvas');
+          canvas.width = w;
+          canvas.height = h;
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, w, h);
+          try {
+            callback(canvas.toDataURL('image/jpeg', 0.8));
+          } catch (e) {
+            callback(dataUrl);
+          }
+        };
+        img.onerror = () => callback(dataUrl);
+        img.src = dataUrl;
+      }
+
+      // --- Anonymous Auth Helpers ---
+      async function hashPassword(pw) {
+        try {
+          if (window.crypto && window.crypto.subtle) {
+            const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(pw));
+            return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+          }
+        } catch (e) {}
+        let h = 0;
+        for (let i = 0; i < pw.length; i++) {
+          h = ((h << 5) - h) + pw.charCodeAt(i);
+          h |= 0;
+        }
+        return 'fb_' + h.toString(16);
+      }
+
+      function getAccounts() {
+        try {
+          return JSON.parse(safeStorage.get(ACCOUNTS_KEY) || '{}');
+        } catch (e) {
+          return {};
+        }
+      }
+
+      function saveAccounts(accounts) {
+        safeStorage.set(ACCOUNTS_KEY, JSON.stringify(accounts));
+      }
+
+      // --- Theme, Color, Font Size & Background Application ---
+      function applyThemeAndBackground() {
+        const root = document.documentElement;
+        const darkBg = isColorDark(state.bgColor);
+        document.body.classList.toggle('is-dark-surface', darkBg);
+
+        const surface = darkBg ? shiftColor(state.bgColor, 16) : '#ffffff';
+        const muted = darkBg ? shiftColor(state.bgColor, 26) : shiftColor(state.bgColor, -8);
+        const border = darkBg ? 'rgba(255,255,255,0.14)' : 'rgba(15,23,42,0.12)';
+
+        root.style.setProperty('--bg-page', state.bgColor);
+        root.style.setProperty('--bg-surface', surface);
+        root.style.setProperty('--bg-surface-alpha', hexToRgba(surface, 0.90));
+        root.style.setProperty('--bg-muted', muted);
+        root.style.setProperty('--bg-muted-alpha', hexToRgba(muted, 0.85));
+        root.style.setProperty('--text-primary', state.textColor);
+        root.style.setProperty('--text-secondary', hexToRgba(state.textColor, 0.82));
+        root.style.setProperty('--text-muted', hexToRgba(state.textColor, 0.62));
+        root.style.setProperty('--border-color', border);
+        root.style.setProperty('--calendar-font-size', `${state.fontSize}px`);
+
+        const overlayEl = document.getElementById('bgOverlayLayer');
+        if (state.bgImage) {
+          document.body.style.backgroundImage = `url("${state.bgImage}")`;
+          overlayEl.classList.remove('hidden');
+          overlayEl.style.backgroundColor = hexToRgba(state.bgColor, state.bgOverlay / 100);
+        } else {
+          document.body.style.backgroundImage = '';
+          overlayEl.classList.add('hidden');
+        }
+
+        // Sync Theme Modal Controls
+        renderThemeModalControls();
+      }
+
+      function renderThemeModalControls() {
+        const presetGrid = document.getElementById('themePresetGrid');
+        presetGrid.innerHTML = THEME_PRESETS.map(p => {
+          const isActive = state.themePreset === p.id;
+          return `
+            <button type="button" data-preset-id="${p.id}"
+              class="p-2.5 rounded-xl border-2 text-left transition flex flex-col gap-1 ${isActive ? 'border-indigo-500 ring-2 ring-indigo-500/25' : 'border-theme hover:border-indigo-400/60'}"
+              style="background-color: ${p.bg}; color: ${p.text};">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-xs font-bold">${p.name}</span>
+                <span class="text-[9px] px-1.5 py-0.5 rounded-full font-semibold" style="background-color: ${hexToRgba(p.text, 0.12)};">${p.tag}</span>
+              </div>
+              <div class="flex items-center gap-1 mt-0.5">
+                <span class="w-3 h-3 rounded-full border border-current opacity-80" style="background-color: ${p.bg};"></span>
+                <span class="w-3 h-3 rounded-full" style="background-color: ${p.text};"></span>
+              </div>
+            </button>
+          `;
+        }).join('');
+
+        document.getElementById('bgColorPalette').innerHTML = BG_PALETTE.map(hex => `
+          <button type="button" data-bg-hex="${hex}" title="${hex}"
+            class="w-6 h-6 rounded-full border transition ${state.bgColor.toLowerCase() === hex.toLowerCase() ? 'ring-2 ring-indigo-500 scale-110' : 'border-theme hover:scale-105'}"
+            style="background-color: ${hex};"></button>
+        `).join('');
+
+        document.getElementById('textColorPalette').innerHTML = TEXT_PALETTE.map(hex => `
+          <button type="button" data-text-hex="${hex}" title="${hex}"
+            class="w-6 h-6 rounded-full border transition ${state.textColor.toLowerCase() === hex.toLowerCase() ? 'ring-2 ring-indigo-500 scale-110' : 'border-theme hover:scale-105'}"
+            style="background-color: ${hex};"></button>
+        `).join('');
+
+        document.getElementById('customBgColorPicker').value = state.bgColor;
+        document.getElementById('customTextColorPicker').value = state.textColor;
+        document.getElementById('fontSizeRange').value = state.fontSize;
+        document.getElementById('fontSizeValue').textContent = `${state.fontSize}px`;
+        document.getElementById('bgOverlayRange').value = state.bgOverlay;
+        document.getElementById('bgOverlayValue').textContent = `${state.bgOverlay}%`;
+
+        document.querySelectorAll('#fontSizeQuickBtns button').forEach(btn => {
+          const active = Number(btn.dataset.size) === state.fontSize;
+          btn.classList.toggle('bg-indigo-600', active);
+          btn.classList.toggle('text-white', active);
+        });
+      }
+
+      // --- Toast ---
+      let toastTimer = null;
+      function showToast(msg) {
+        const el = document.getElementById('toast');
+        el.textContent = msg;
+        el.classList.remove('hidden');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => el.classList.add('hidden'), 2400);
+      }
+
+      // --- Rendering ---
+      function render() {
+        applyThemeAndBackground();
+
+        const monday = parseDateISO(state.currentWeekStart);
+        const days = Array.from({ length: 7 }, (_, i) => addDays(monday, i));
+        const sunday = days[6];
+        const todayISO = formatDateISO(new Date());
+
+        const startY = monday.getFullYear();
+        const startM = monday.getMonth() + 1;
+        const startD = monday.getDate();
+        const endY = sunday.getFullYear();
+        const endM = sunday.getMonth() + 1;
+        const endD = sunday.getDate();
+
+        const weekTitleEl = document.getElementById('weekTitle');
+        const weekRangeBadgeEl = document.getElementById('weekRangeBadge');
+
+        if (startY === endY && startM === endM) {
+          weekTitleEl.textContent = `${startY}年 ${startM}月`;
+          weekRangeBadgeEl.textContent = `${startM}/${startD} – ${endM}/${endD}`;
+        } else if (startY === endY) {
+          weekTitleEl.textContent = `${startY}年 ${startM}月 – ${endM}月`;
+          weekRangeBadgeEl.textContent = `${startM}/${startD} – ${endM}/${endD}`;
+        } else {
+          weekTitleEl.textContent = `${startY}年${startM}月 – ${endY}年${endM}月`;
+          weekRangeBadgeEl.textContent = `${startY}/${startM}/${startD} – ${endY}/${endM}/${endD}`;
+        }
+
+        document.getElementById('jumpDateInput').value = state.currentWeekStart;
+
+        const weekDateSet = new Set(days.map(formatDateISO));
+        const weekTasks = state.tasks.filter(t => weekDateSet.has(t.date));
+        const completedCount = weekTasks.filter(t => t.completed).length;
+        document.getElementById('weekStats').innerHTML = `
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-card border font-medium text-secondary-theme">
+            本週任務：<strong class="text-indigo-500">${weekTasks.length}</strong> 項
+          </span>
+          <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg surface-card border font-medium text-secondary-theme">
+            已完成：<strong class="text-emerald-500">${completedCount}</strong> 項
+          </span>
+        `;
+
+        renderDesktopGrid(days, todayISO);
+        renderMobileList(days, todayISO);
+      }
+
+      function renderStarsHTML(importance) {
+        const count = Number(importance) || 0;
+        if (count < 1 || count > 3) return '';
+        let stars = '';
+        for (let i = 0; i < count; i++) {
+          stars += '<svg class="w-3.5 h-3.5 text-amber-400 fill-amber-400 inline-block" viewBox="0 0 24 24"><path d="M11.48 3.499a.562.562 0 011.04 0l2.125 5.111a.563.563 0 00.475.345l5.518.442c.499.04.701.663.321.988l-4.204 3.602a.563.563 0 00-.182.557l1.285 5.385a.562.562 0 01-.84.61l-4.725-2.885a.563.563 0 00-.586 0L6.982 20.54a.562.562 0 01-.84-.61l1.285-5.386a.562.562 0 00-.182-.557l-4.204-3.602a.563.563 0 01.321-.988l5.518-.442a.563.563 0 00.475-.345L11.48 3.5z"/></svg>';
+        }
+        return `<div class="flex items-center gap-0.5 mt-0.5" title="重要程度：${count} 顆星">${stars}</div>`;
+      }
+
+      function renderTaskCardHTML(task) {
+        const isDark = isColorDark(state.bgColor);
+        const bgTint = hexToRgba(task.color, task.completed ? (isDark ? 0.12 : 0.07) : (isDark ? 0.22 : 0.12));
+        const borderTint = hexToRgba(task.color, task.completed ? 0.4 : 0.9);
+        return `
+          <div class="task-card group relative rounded-xl p-2.5 border border-theme cursor-pointer ${task.completed ? 'opacity-60' : ''}"
+               style="background-color: ${bgTint}; border-left: 4px solid ${borderTint};"
+               data-task-id="${escapeHTML(task.id)}">
+            <div class="flex items-start gap-2">
+              <button type="button" data-action="toggle" data-task-id="${escapeHTML(task.id)}"
+                title="${task.completed ? '標記為未完成' : '標記為已完成'}"
+                class="mt-0.5 w-4 h-4 rounded border flex items-center justify-center shrink-0 transition"
+                style="border-color: ${escapeHTML(task.color)}; background-color: ${task.completed ? escapeHTML(task.color) : 'transparent'};">
+                ${task.completed ? '<svg class="w-3 h-3 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+              </button>
+              <div class="min-w-0 flex-1">
+                <div class="font-semibold text-primary-theme leading-snug break-words ${task.completed ? 'line-through opacity-70' : ''}" style="font-size: 0.92em;">
+                  ${escapeHTML(task.title)}
+                </div>
+                ${renderStarsHTML(task.importance)}
+                ${task.subTime ? `<div class="font-semibold mt-0.5" style="font-size: 0.8em; color: ${escapeHTML(task.color)};">${escapeHTML(task.subTime)}</div>` : ''}
+                ${task.note ? `<div class="text-muted-theme mt-0.5 line-clamp-2 break-words" style="font-size: 0.78em;">${escapeHTML(task.note)}</div>` : ''}
+              </div>
+              <button type="button" data-action="delete" data-task-id="${escapeHTML(task.id)}"
+                title="刪除任務"
+                class="opacity-0 group-hover:opacity-100 p-1 rounded-md text-muted-theme hover:text-rose-500 transition shrink-0">
+                <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      function renderDesktopGrid(days, todayISO) {
+        const container = document.getElementById('desktopCalendar');
+        let html = `
+          <div class="grid grid-cols-[150px_repeat(7,minmax(0,1fr))] border-b border-theme surface-muted">
+            <div class="p-3 text-xs font-semibold text-muted-theme flex items-center justify-center border-r border-theme">
+              時間段 / 日期
+            </div>
+        `;
+
+        days.forEach((d, idx) => {
+          const iso = formatDateISO(d);
+          const isToday = iso === todayISO;
+          const isWeekend = idx >= 5;
+          html += `
+            <div class="p-3 text-center border-r last:border-r-0 border-theme ${isToday ? 'bg-indigo-500/10' : ''}">
+              <div class="text-[11px] font-semibold ${isToday ? 'text-indigo-500' : isWeekend ? 'text-rose-500' : 'text-muted-theme'}">
+                ${WEEKDAY_NAMES[idx]}
+              </div>
+              <div class="mt-0.5 inline-flex items-center justify-center gap-1">
+                <span class="font-bold ${isToday ? 'bg-indigo-600 text-white px-2 py-0.5 rounded-full' : 'text-primary-theme'}" style="font-size: 1em;">
+                  ${d.getMonth() + 1}/${d.getDate()}
+                </span>
+              </div>
+              <div class="text-[10px] text-muted-theme mt-0.5">${d.getFullYear()}</div>
+            </div>
+          `;
+        });
+        html += `</div>`;
+
+        state.slots.forEach((slot, slotIdx) => {
+          const rowBorder = slotIdx < state.slots.length - 1 ? 'border-b border-theme' : '';
+          html += `
+            <div class="grid grid-cols-[150px_repeat(7,minmax(0,1fr))] ${rowBorder}">
+              <div class="p-3.5 border-r border-theme flex flex-col justify-between surface-muted"
+                   style="border-left: 5px solid ${escapeHTML(slot.color)};">
+                <div>
+                  <div class="flex items-center gap-1.5 flex-wrap">
+                    <span class="font-bold text-primary-theme" style="font-size: 1em;">${escapeHTML(slot.name)}</span>
+                    ${slot.isFreeTime ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded-md" style="background-color: ${hexToRgba(slot.color, 0.18)}; color: ${escapeHTML(slot.color)};">自由時段</span>` : ''}
+                  </div>
+                  <div class="text-xs font-medium text-muted-theme mt-1">
+                    ${escapeHTML(slot.startTime)} – ${escapeHTML(slot.endTime)}
+                  </div>
+                </div>
+                <button type="button" data-action="edit-slots"
+                  class="mt-3 text-[11px] font-medium text-muted-theme hover:text-indigo-500 text-left transition">
+                  調整時段 →
+                </button>
+              </div>
+          `;
+
+          days.forEach((d) => {
+            const iso = formatDateISO(d);
+            const isToday = iso === todayISO;
+            const cellTasks = state.tasks.filter(t => t.date === iso && t.slotId === slot.id);
+
+            html += `
+              <div class="slot-cell p-2.5 border-r last:border-r-0 border-theme min-h-[155px] flex flex-col gap-2 ${isToday ? 'bg-indigo-500/5' : ''} transition">
+                <div class="space-y-1.5 flex-1">
+                  ${cellTasks.map(renderTaskCardHTML).join('')}
+                </div>
+                <button type="button" data-action="add-task" data-date="${iso}" data-slot-id="${escapeHTML(slot.id)}"
+                  class="add-task-btn w-full py-1.5 rounded-lg border border-dashed border-theme text-xs font-medium text-muted-theme hover:text-indigo-500 hover:border-indigo-400 transition flex items-center justify-center gap-1 ${cellTasks.length === 0 ? 'opacity-80' : 'opacity-60'}">
+                  <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                  <span>新增</span>
+                </button>
+              </div>
+            `;
+          });
+
+          html += `</div>`;
+        });
+
+        container.innerHTML = html;
+      }
+
+      function renderMobileList(days, todayISO) {
+        const container = document.getElementById('mobileCalendar');
+        let html = '';
+
+        days.forEach((d, idx) => {
+          const iso = formatDateISO(d);
+          const isToday = iso === todayISO;
+          const isWeekend = idx >= 5;
+
+          if (idx > 0) {
+            html += `<div class="flex items-center gap-3 px-2 py-0.5"><div class="h-[2px] flex-1 rounded-full" style="background-color: var(--border-color);"></div><span class="text-[11px] font-bold text-muted-theme tracking-widest">${WEEKDAY_NAMES[idx]}</span><div class="h-[2px] flex-1 rounded-full" style="background-color: var(--border-color);"></div></div>`;
+          }
+
+          html += `
+            <section class="surface-card rounded-2xl border-2 ${isToday ? 'border-indigo-500 ring-2 ring-indigo-500/30' : 'border-theme'} shadow-md overflow-hidden">
+              <div class="px-4 py-3 border-b-2 border-theme flex items-center justify-between ${isToday ? 'bg-indigo-500/15' : 'surface-muted'}">
+                <div class="flex items-center gap-2">
+                  <span class="font-bold ${isToday ? 'text-indigo-500' : 'text-primary-theme'}" style="font-size: 1em;">
+                    ${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日
+                  </span>
+                  <span class="text-xs font-semibold px-2 py-0.5 rounded-full ${isToday ? 'bg-indigo-600 text-white' : isWeekend ? 'bg-rose-500/15 text-rose-500' : 'surface-solid text-secondary-theme border border-theme'}">
+                    ${WEEKDAY_NAMES[idx]}${isToday ? ' · 今天' : ''}
+                  </span>
+                </div>
+              </div>
+              <div class="divide-y divide-theme">
+          `;
+
+          state.slots.forEach((slot) => {
+            const cellTasks = state.tasks.filter(t => t.date === iso && t.slotId === slot.id);
+            html += `
+              <div class="p-3.5" style="border-left: 4px solid ${escapeHTML(slot.color)};">
+                <div class="flex items-center justify-between gap-2 mb-2">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <span class="font-bold text-primary-theme" style="font-size: 0.9em;">${escapeHTML(slot.name)}</span>
+                    <span class="text-[11px] text-muted-theme">${escapeHTML(slot.startTime)}–${escapeHTML(slot.endTime)}</span>
+                    ${slot.isFreeTime ? `<span class="text-[10px] font-semibold px-1.5 py-0.5 rounded" style="background-color: ${hexToRgba(slot.color, 0.18)}; color: ${escapeHTML(slot.color)};">自由時段</span>` : ''}
+                  </div>
+                  <button type="button" data-action="add-task" data-date="${iso}" data-slot-id="${escapeHTML(slot.id)}"
+                    class="px-2 py-1 rounded-lg text-xs font-medium text-indigo-500 bg-indigo-500/10 hover:bg-indigo-500/20 transition flex items-center gap-1">
+                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4"/></svg>
+                    <span>新增</span>
+                  </button>
+                </div>
+                ${cellTasks.length > 0
+                  ? `<div class="space-y-1.5">${cellTasks.map(renderTaskCardHTML).join('')}</div>`
+                  : `<p class="text-xs text-muted-theme italic">尚無任務</p>`
+                }
+              </div>
+            `;
+          });
+
+          html += `</div></section>`;
+        });
+
+        container.innerHTML = html;
+      }
+
+      // --- Star Importance Selector ---
+      let selectedImportance = 0;
+
+      function renderStarRating(val) {
+        selectedImportance = val;
+        document.querySelectorAll('#starRatingGroup .star-btn').forEach(btn => {
+          const starVal = Number(btn.dataset.star);
+          const svg = btn.querySelector('svg');
+          if (starVal <= val) {
+            svg.classList.add('text-amber-400', 'fill-amber-400');
+            svg.classList.remove('text-muted-theme', 'fill-none');
+          } else {
+            svg.classList.remove('text-amber-400', 'fill-amber-400');
+            svg.classList.add('text-muted-theme', 'fill-none');
+          }
+        });
+      }
+
+      document.getElementById('starRatingGroup').addEventListener('click', (e) => {
+        const btn = e.target.closest('.star-btn');
+        if (!btn) return;
+        const val = Number(btn.dataset.star);
+        renderStarRating(selectedImportance === val ? 0 : val);
+      });
+
+      // --- Scroll-Wheel Time Picker Logic ---
+      const ITEM_HEIGHT = 32;
+      let wheelState = { startMin: 540, endMin: 600, slotMin: 540, slotMax: 720 };
+
+      function getSelectedSlotBounds() {
+        const slotId = document.getElementById('taskSlotSelect').value;
+        const slot = state.slots.find(s => s.id === slotId) || state.slots[0];
+        const min = timeToMinutes(slot.startTime);
+        let max = timeToMinutes(slot.endTime);
+        if (max < min) max = 23 * 60 + 59;
+        return { min, max, slot };
+      }
+
+      function getValidMinutesForHour(hour, minBound, maxBound) {
+        const mins = new Set();
+        for (let m = 0; m < 60; m += 5) {
+          const total = hour * 60 + m;
+          if (total >= minBound && total <= maxBound) mins.add(m);
+        }
+        if (Math.floor(minBound / 60) === hour) mins.add(minBound % 60);
+        if (Math.floor(maxBound / 60) === hour) mins.add(maxBound % 60);
+        return Array.from(mins).sort((a, b) => a - b);
+      }
+
+      function renderWheelColumn(el, values, selectedVal, suffix, onSelect) {
+        el.innerHTML = `
+          <div class="wheel-spacer"></div>
+          ${values.map(v => `
+            <div class="wheel-item ${v === selectedVal ? 'active' : ''}" data-val="${v}">
+              ${String(v).padStart(2, '0')}${suffix}
+            </div>
+          `).join('')}
+          <div class="wheel-spacer"></div>
+        `;
+        const idx = Math.max(0, values.indexOf(selectedVal));
+        el.scrollTop = idx * ITEM_HEIGHT;
+
+        el.onscroll = () => {
+          clearTimeout(el._scrollTimer);
+          el._scrollTimer = setTimeout(() => {
+            const snappedIdx = Math.max(0, Math.min(values.length - 1, Math.round(el.scrollTop / ITEM_HEIGHT)));
+            const chosen = values[snappedIdx];
+            if (chosen !== undefined && chosen !== selectedVal) onSelect(chosen);
+          }, 70);
+        };
+
+        el.onclick = (e) => {
+          const item = e.target.closest('.wheel-item');
+          if (!item) return;
+          const chosen = Number(item.dataset.val);
+          const targetIdx = values.indexOf(chosen);
+          if (targetIdx !== -1) {
+            el.scrollTo({ top: targetIdx * ITEM_HEIGHT, behavior: 'smooth' });
+            if (chosen !== selectedVal) onSelect(chosen);
+          }
+        };
+      }
+
+      function syncWheelsToSlot(preserveTimes = false) {
+        const { min, max, slot } = getSelectedSlotBounds();
+        wheelState.slotMin = min;
+        wheelState.slotMax = max;
+        document.getElementById('slotRangeHint').textContent = `可選範圍：${slot.startTime} – ${slot.endTime}`;
+
+        if (!preserveTimes) {
+          wheelState.startMin = min;
+          wheelState.endMin = Math.min(max, min + 60);
+        } else {
+          wheelState.startMin = Math.max(min, Math.min(max, wheelState.startMin));
+          wheelState.endMin = Math.max(wheelState.startMin, Math.min(max, wheelState.endMin));
+        }
+        renderAllWheels();
+      }
+
+      function renderAllWheels() {
+        const { slotMin, slotMax } = wheelState;
+        const startH = Math.floor(wheelState.startMin / 60);
+        const startM = wheelState.startMin % 60;
+        const endH = Math.floor(wheelState.endMin / 60);
+        const endM = wheelState.endMin % 60;
+
+        const validStartHours = [];
+        for (let h = Math.floor(slotMin / 60); h <= Math.floor(slotMax / 60); h++) {
+          if (getValidMinutesForHour(h, slotMin, slotMax).length > 0) validStartHours.push(h);
+        }
+        const validStartMins = getValidMinutesForHour(startH, slotMin, slotMax);
+
+        const validEndHours = [];
+        for (let h = Math.floor(wheelState.startMin / 60); h <= Math.floor(slotMax / 60); h++) {
+          if (getValidMinutesForHour(h, wheelState.startMin, slotMax).length > 0) validEndHours.push(h);
+        }
+        const validEndMins = getValidMinutesForHour(endH, wheelState.startMin, slotMax);
+
+        renderWheelColumn(document.getElementById('wheelStartHour'), validStartHours, startH, '時', (newH) => {
+          const mins = getValidMinutesForHour(newH, slotMin, slotMax);
+          const newM = mins.includes(startM) ? startM : mins[0];
+          wheelState.startMin = newH * 60 + newM;
+          if (wheelState.endMin < wheelState.startMin) wheelState.endMin = wheelState.startMin;
+          renderAllWheels();
+        });
+
+        renderWheelColumn(document.getElementById('wheelStartMin'), validStartMins, startM, '分', (newM) => {
+          wheelState.startMin = startH * 60 + newM;
+          if (wheelState.endMin < wheelState.startMin) wheelState.endMin = wheelState.startMin;
+          renderAllWheels();
+        });
+
+        renderWheelColumn(document.getElementById('wheelEndHour'), validEndHours, endH, '時', (newH) => {
+          const mins = getValidMinutesForHour(newH, wheelState.startMin, slotMax);
+          const newM = mins.includes(endM) ? endM : mins[0];
+          wheelState.endMin = newH * 60 + newM;
+          renderAllWheels();
+        });
+
+        renderWheelColumn(document.getElementById('wheelEndMin'), validEndMins, endM, '分', (newM) => {
+          wheelState.endMin = endH * 60 + newM;
+          renderAllWheels();
+        });
+
+        document.getElementById('wheelPreviewText').textContent =
+          `${minutesToTime(wheelState.startMin)} - ${minutesToTime(wheelState.endMin)}`;
+      }
+
+      // --- Task Modal Logic ---
+      const taskModal = document.getElementById('taskModal');
+      const taskForm = document.getElementById('taskForm');
+      const taskColorCustom = document.getElementById('taskColorCustom');
+      const enableSubTimeCheckbox = document.getElementById('enableSubTimeCheckbox');
+      const wheelPickerContainer = document.getElementById('wheelPickerContainer');
+
+      enableSubTimeCheckbox.addEventListener('change', () => {
+        if (enableSubTimeCheckbox.checked) {
+          wheelPickerContainer.classList.remove('hidden');
+          syncWheelsToSlot(true);
+        } else {
+          wheelPickerContainer.classList.add('hidden');
+        }
+      });
+
+      document.getElementById('taskSlotSelect').addEventListener('change', () => syncWheelsToSlot(false));
+
+      function renderColorSwatches(selectedHex) {
+        const container = document.getElementById('taskColorSwatches');
+        container.innerHTML = COLOR_PRESETS.map(c => {
+          const isSelected = c.hex.toLowerCase() === selectedHex.toLowerCase();
+          return `
+            <button type="button" data-swatch-color="${c.hex}" title="${c.name}"
+              class="w-7 h-7 rounded-full border-2 transition flex items-center justify-center ${isSelected ? 'scale-110 ring-2 ring-offset-1 ring-slate-400 border-white' : 'border-transparent hover:scale-105'}"
+              style="background-color: ${c.hex};">
+              ${isSelected ? '<svg class="w-3.5 h-3.5 text-white" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>' : ''}
+            </button>
+          `;
+        }).join('');
+        taskColorCustom.value = selectedHex;
+      }
+
+      function populateSlotSelect(selectedSlotId) {
+        const select = document.getElementById('taskSlotSelect');
+        select.innerHTML = state.slots.map(s => `
+          <option value="${escapeHTML(s.id)}" ${s.id === selectedSlotId ? 'selected' : ''}>
+            ${escapeHTML(s.name)} (${escapeHTML(s.startTime)}–${escapeHTML(s.endTime)})${s.isFreeTime ? ' [自由時段]' : ''}
+          </option>
+        `).join('');
+      }
+
+      function openTaskModal({ mode, task = null, date = null, slotId = null }) {
+        document.getElementById('taskModalTitle').textContent = mode === 'edit' ? '編輯任務' : '新增任務';
+        document.getElementById('taskEditId').value = task ? task.id : '';
+        document.getElementById('taskDateInput').value = task ? task.date : (date || formatDateISO(new Date()));
+        populateSlotSelect(task ? task.slotId : (slotId || state.slots[0].id));
+        document.getElementById('taskTitleInput').value = task ? task.title : '';
+        document.getElementById('taskNoteInput').value = task ? (task.note || '') : '';
+        renderStarRating(task ? (Number(task.importance) || 0) : 0);
+
+        if (task && task.subTime && task.subTime.includes('-')) {
+          const parts = task.subTime.split('-').map(p => p.trim());
+          if (/^\d{2}:\d{2}$/.test(parts[0]) && /^\d{2}:\d{2}$/.test(parts[1])) {
+            wheelState.startMin = timeToMinutes(parts[0]);
+            wheelState.endMin = timeToMinutes(parts[1]);
+            enableSubTimeCheckbox.checked = true;
+            wheelPickerContainer.classList.remove('hidden');
+            syncWheelsToSlot(true);
+          } else {
+            enableSubTimeCheckbox.checked = false;
+            wheelPickerContainer.classList.add('hidden');
+            syncWheelsToSlot(false);
+          }
+        } else {
+          enableSubTimeCheckbox.checked = false;
+          wheelPickerContainer.classList.add('hidden');
+          syncWheelsToSlot(false);
+        }
+
+        const defaultSlot = state.slots.find(s => s.id === (slotId || state.slots[0].id)) || state.slots[0];
+        renderColorSwatches(task ? task.color : defaultSlot.color);
+
+        document.getElementById('deleteTaskModalBtn').classList.toggle('hidden', mode !== 'edit');
+
+        taskModal.classList.remove('hidden');
+        taskModal.classList.add('flex');
+        document.getElementById('taskTitleInput').focus();
+      }
+
+      function closeTaskModal() {
+        taskModal.classList.add('hidden');
+        taskModal.classList.remove('flex');
+      }
+
+      document.getElementById('taskColorSwatches').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-swatch-color]');
+        if (!btn) return;
+        renderColorSwatches(btn.dataset.swatchColor);
+      });
+
+      taskColorCustom.addEventListener('input', (e) => renderColorSwatches(e.target.value));
+
+      taskForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const editId = document.getElementById('taskEditId').value;
+        const date = document.getElementById('taskDateInput').value;
+        const slotId = document.getElementById('taskSlotSelect').value;
+        const title = document.getElementById('taskTitleInput').value.trim();
+        const note = document.getElementById('taskNoteInput').value.trim();
+        const color = taskColorCustom.value;
+        const importance = selectedImportance;
+        const subTime = enableSubTimeCheckbox.checked
+          ? `${minutesToTime(wheelState.startMin)} - ${minutesToTime(wheelState.endMin)}`
+          : '';
+
+        if (!title || !date) return;
+
+        if (editId) {
+          const idx = state.tasks.findIndex(t => t.id === editId);
+          if (idx !== -1) {
+            state.tasks[idx] = { ...state.tasks[idx], date, slotId, title, subTime, note, color, importance };
+            showToast('已更新任務');
+          }
+        } else {
+          state.tasks.push({
+            id: 'task-' + Date.now() + '-' + Math.random().toString(36).slice(2, 7),
+            date, slotId, title, subTime, note, color, importance, completed: false
+          });
+          showToast('已新增任務');
+        }
+
+        state.currentWeekStart = formatDateISO(getMondayOfWeek(parseDateISO(date)));
+        saveState();
+        render();
+        closeTaskModal();
+      });
+
+      document.getElementById('deleteTaskModalBtn').addEventListener('click', () => {
+        const editId = document.getElementById('taskEditId').value;
+        if (!editId) return;
+        state.tasks = state.tasks.filter(t => t.id !== editId);
+        saveState();
+        render();
+        closeTaskModal();
+        showToast('已刪除任務');
+      });
+
+      document.getElementById('closeTaskModalBtn').addEventListener('click', closeTaskModal);
+      document.getElementById('cancelTaskModalBtn').addEventListener('click', closeTaskModal);
+
+      // --- Time Slot Settings Modal Logic ---
+      const slotSettingsModal = document.getElementById('slotSettingsModal');
+
+      function openSlotSettingsModal() {
+        const listEl = document.getElementById('slotSettingsList');
+        listEl.innerHTML = state.slots.map((slot, index) => `
+          <div class="p-4 rounded-xl border border-theme surface-muted space-y-3" data-slot-index="${index}">
+            <div class="flex items-center justify-between gap-2">
+              <span class="text-xs font-bold uppercase tracking-wider text-muted-theme">第 ${index + 1} 時段</span>
+              <label class="inline-flex items-center gap-1.5 text-xs font-medium text-secondary-theme cursor-pointer">
+                <input type="checkbox" class="slot-free-input rounded text-indigo-600 focus:ring-indigo-500" ${slot.isFreeTime ? 'checked' : ''} />
+                <span>標記為自由時段</span>
+              </label>
+            </div>
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div>
+                <label class="block text-[11px] font-semibold text-muted-theme mb-1">時段名稱</label>
+                <input type="text" required maxlength="20" value="${escapeHTML(slot.name)}"
+                  class="input-theme slot-name-input w-full px-2.5 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-muted-theme mb-1">開始時間</label>
+                <input type="time" required value="${escapeHTML(slot.startTime)}"
+                  class="input-theme slot-start-input w-full px-2.5 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div>
+                <label class="block text-[11px] font-semibold text-muted-theme mb-1">結束時間</label>
+                <input type="time" required value="${escapeHTML(slot.endTime)}"
+                  class="input-theme slot-end-input w-full px-2.5 py-1.5 text-sm border rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+            </div>
+            <div class="flex items-center justify-between pt-1">
+              <span class="text-xs font-medium text-secondary-theme">時段主題顏色</span>
+              <input type="color" value="${escapeHTML(slot.color)}"
+                class="slot-color-input w-8 h-7 rounded cursor-pointer border border-theme p-0 bg-transparent" />
+            </div>
+          </div>
+        `).join('');
+
+        slotSettingsModal.classList.remove('hidden');
+        slotSettingsModal.classList.add('flex');
+      }
+
+      function closeSlotSettingsModal() {
+        slotSettingsModal.classList.add('hidden');
+        slotSettingsModal.classList.remove('flex');
+      }
+
+      document.getElementById('slotSettingsForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const cards = document.querySelectorAll('#slotSettingsList [data-slot-index]');
+        cards.forEach((card, idx) => {
+          state.slots[idx] = {
+            ...state.slots[idx],
+            name: card.querySelector('.slot-name-input').value.trim() || state.slots[idx].name,
+            startTime: card.querySelector('.slot-start-input').value,
+            endTime: card.querySelector('.slot-end-input').value,
+            isFreeTime: card.querySelector('.slot-free-input').checked,
+            color: card.querySelector('.slot-color-input').value
+          };
+        });
+        saveState();
+        render();
+        closeSlotSettingsModal();
+        showToast('已更新時段設定');
+      });
+
+      document.getElementById('resetSlotsBtn').addEventListener('click', () => {
+        state.slots = JSON.parse(JSON.stringify(DEFAULT_SLOTS));
+        saveState();
+        render();
+        openSlotSettingsModal();
+        showToast('已恢復預設時段（09-12 / 12-17自由 / 19-23）');
+      });
+
+      document.getElementById('openSlotSettingsBtn').addEventListener('click', openSlotSettingsModal);
+      document.getElementById('closeSlotSettingsBtn').addEventListener('click', closeSlotSettingsModal);
+      document.getElementById('cancelSlotSettingsBtn').addEventListener('click', closeSlotSettingsModal);
+
+      // --- Theme, Color, Font & Background Modal Logic ---
+      const themeModal = document.getElementById('themeModal');
+
+      function openThemeModal() {
+        applyThemeAndBackground();
+        themeModal.classList.remove('hidden');
+        themeModal.classList.add('flex');
+      }
+
+      function closeThemeModal() {
+        themeModal.classList.add('hidden');
+        themeModal.classList.remove('flex');
+      }
+
+      document.getElementById('openThemeModalBtn').addEventListener('click', openThemeModal);
+      document.getElementById('closeThemeModalBtn').addEventListener('click', closeThemeModal);
+
+      document.getElementById('themePresetGrid').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-preset-id]');
+        if (!btn) return;
+        const preset = THEME_PRESETS.find(p => p.id === btn.dataset.presetId);
+        if (!preset) return;
+        state.themePreset = preset.id;
+        state.bgColor = preset.bg;
+        state.textColor = preset.text;
+        saveState();
+        render();
+        showToast(`已套用「${preset.name}」配色`);
+      });
+
+      document.getElementById('bgColorPalette').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-bg-hex]');
+        if (!btn) return;
+        state.themePreset = 'custom';
+        state.bgColor = btn.dataset.bgHex;
+        saveState();
+        render();
+      });
+
+      document.getElementById('customBgColorPicker').addEventListener('input', (e) => {
+        state.themePreset = 'custom';
+        state.bgColor = e.target.value;
+        saveState();
+        render();
+      });
+
+      document.getElementById('textColorPalette').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-text-hex]');
+        if (!btn) return;
+        state.themePreset = 'custom';
+        state.textColor = btn.dataset.textHex;
+        saveState();
+        render();
+      });
+
+      document.getElementById('customTextColorPicker').addEventListener('input', (e) => {
+        state.themePreset = 'custom';
+        state.textColor = e.target.value;
+        saveState();
+        render();
+      });
+
+      document.getElementById('fontSizeRange').addEventListener('input', (e) => {
+        state.fontSize = Number(e.target.value);
+        saveState();
+        applyThemeAndBackground();
+      });
+
+      document.getElementById('fontSizeQuickBtns').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-size]');
+        if (!btn) return;
+        state.fontSize = Number(btn.dataset.size);
+        saveState();
+        applyThemeAndBackground();
+      });
+
+      document.getElementById('bgFileInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          compressImageDataUrl(ev.target.result, (compressed) => {
+            state.bgImage = compressed;
+            saveState();
+            render();
+            showToast('已套用並自動儲存背景圖片');
+          });
+        };
+        reader.readAsDataURL(file);
+        e.target.value = '';
+      });
+
+      document.getElementById('applyBgUrlBtn').addEventListener('click', () => {
+        const url = document.getElementById('bgUrlInput').value.trim();
+        if (!url) return;
+        state.bgImage = url;
+        saveState();
+        render();
+        showToast('已套用背景圖片網址');
+      });
+
+      document.getElementById('clearBgBtn').addEventListener('click', () => {
+        state.bgImage = '';
+        document.getElementById('bgUrlInput').value = '';
+        saveState();
+        render();
+        showToast('已移除背景圖片');
+      });
+
+      document.getElementById('bgOverlayRange').addEventListener('input', (e) => {
+        state.bgOverlay = Number(e.target.value);
+        saveState();
+        applyThemeAndBackground();
+      });
+
+      // Clipboard Paste for Background Image
+      function handleImagePaste(e) {
+        if (themeModal.classList.contains('hidden')) return;
+        const items = (e.clipboardData || window.clipboardData)?.items;
+        if (!items) return;
+
+        for (let i = 0; i < items.length; i++) {
+          if (items[i].type.startsWith('image/')) {
+            const file = items[i].getAsFile();
+            if (!file) continue;
+            e.preventDefault();
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+              compressImageDataUrl(ev.target.result, (compressed) => {
+                state.bgImage = compressed;
+                saveState();
+                render();
+                showToast('已貼上並自動儲存背景圖片');
+              });
+            };
+            reader.readAsDataURL(file);
+            return;
+          }
+        }
+      }
+
+      document.addEventListener('paste', handleImagePaste);
+
+      // --- Delegated Calendar Interactions ---
+      function handleCalendarClick(e) {
+        const actionBtn = e.target.closest('[data-action]');
+        if (actionBtn) {
+          e.stopPropagation();
+          const action = actionBtn.dataset.action;
+
+          if (action === 'add-task') {
+            openTaskModal({ mode: 'create', date: actionBtn.dataset.date, slotId: actionBtn.dataset.slotId });
+            return;
+          }
+          if (action === 'edit-slots') {
+            openSlotSettingsModal();
+            return;
+          }
+          if (action === 'toggle') {
+            const task = state.tasks.find(t => t.id === actionBtn.dataset.taskId);
+            if (task) {
+              task.completed = !task.completed;
+              saveState();
+              render();
+            }
+            return;
+          }
+          if (action === 'delete') {
+            state.tasks = state.tasks.filter(t => t.id !== actionBtn.dataset.taskId);
+            saveState();
+            render();
+            showToast('已刪除任務');
+            return;
+          }
+        }
+
+        const taskCard = e.target.closest('[data-task-id]');
+        if (taskCard) {
+          const task = state.tasks.find(t => t.id === taskCard.dataset.taskId);
+          if (task) openTaskModal({ mode: 'edit', task });
+        }
+      }
+
+      document.getElementById('desktopCalendar').addEventListener('click', handleCalendarClick);
+      document.getElementById('mobileCalendar').addEventListener('click', handleCalendarClick);
+
+      // --- Header Navigation ---
+      document.getElementById('prevWeekBtn').addEventListener('click', () => {
+        state.currentWeekStart = formatDateISO(addDays(parseDateISO(state.currentWeekStart), -7));
+        saveState();
+        render();
+      });
+
+      document.getElementById('nextWeekBtn').addEventListener('click', () => {
+        state.currentWeekStart = formatDateISO(addDays(parseDateISO(state.currentWeekStart), 7));
+        saveState();
+        render();
+      });
+
+      document.getElementById('todayBtn').addEventListener('click', () => {
+        state.currentWeekStart = formatDateISO(getMondayOfWeek(new Date()));
+        saveState();
+        render();
+      });
+
+      document.getElementById('jumpDateInput').addEventListener('change', (e) => {
+        if (!e.target.value) return;
+        state.currentWeekStart = formatDateISO(getMondayOfWeek(parseDateISO(e.target.value)));
+        saveState();
+        render();
+      });
+
+      document.getElementById('quickAddTaskBtn').addEventListener('click', () => {
+        openTaskModal({ mode: 'create', date: formatDateISO(new Date()), slotId: state.slots[0].id });
+      });
+
+      // --- Anonymous Auth Modal Logic ---
+      const authModal = document.getElementById('authModal');
+      let authMode = 'login';
+      let deleteAccountConfirmPending = false;
+
+      function setAuthMode(mode) {
+        authMode = mode;
+        const isReg = mode === 'register';
+        document.getElementById('tabLoginBtn').className = `py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition ${!isReg ? 'bg-indigo-600 text-white' : 'text-secondary-theme'}`;
+        document.getElementById('tabRegisterBtn').className = `py-1.5 text-xs sm:text-sm font-semibold rounded-lg transition ${isReg ? 'bg-indigo-600 text-white' : 'text-secondary-theme'}`;
+        document.getElementById('authConfirmGroup').classList.toggle('hidden', !isReg);
+        document.getElementById('authPasswordConfirmInput').required = isReg;
+        document.getElementById('authSubmitBtn').textContent = isReg ? '建立匿名帳號並登入' : '登入';
+        document.getElementById('authErrorMsg').classList.add('hidden');
+      }
+
+      function openAuthModal() {
+        deleteAccountConfirmPending = false;
+        document.getElementById('deleteAccountBtn').textContent = '刪除匿名帳號';
+        document.getElementById('authErrorMsg').classList.add('hidden');
+
+        if (activeUsername) {
+          document.getElementById('authLoggedOutView').classList.add('hidden');
+          document.getElementById('authLoggedInView').classList.remove('hidden');
+          document.getElementById('loggedInUsername').textContent = `@${activeUsername}`;
+        } else {
+          document.getElementById('authLoggedOutView').classList.remove('hidden');
+          document.getElementById('authLoggedInView').classList.add('hidden');
+          setAuthMode('login');
+          document.getElementById('authForm').reset();
+        }
+        authModal.classList.remove('hidden');
+        authModal.classList.add('flex');
+      }
+
+      function closeAuthModal() {
+        authModal.classList.add('hidden');
+        authModal.classList.remove('flex');
+      }
+
+      document.getElementById('openAuthModalBtn').addEventListener('click', openAuthModal);
+      document.getElementById('closeAuthModalBtn').addEventListener('click', closeAuthModal);
+      document.getElementById('tabLoginBtn').addEventListener('click', () => setAuthMode('login'));
+      document.getElementById('tabRegisterBtn').addEventListener('click', () => setAuthMode('register'));
+
+      document.getElementById('authForm').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const errEl = document.getElementById('authErrorMsg');
+        const username = document.getElementById('authUsernameInput').value.trim();
+        const password = document.getElementById('authPasswordInput').value;
+        const confirmPw = document.getElementById('authPasswordConfirmInput').value;
+
+        errEl.classList.add('hidden');
+        if (!username || username.length < 2) {
+          errEl.textContent = '帳號代號請至少輸入 2 個字元';
+          errEl.classList.remove('hidden');
+          return;
+        }
+
+        const accounts = getAccounts();
+        const pwHash = await hashPassword(password);
+
+        if (authMode === 'register') {
+          if (accounts[username]) {
+            errEl.textContent = '此匿名帳號已被註冊，請換一個代號或直接登入';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          if (password !== confirmPw) {
+            errEl.textContent = '兩次輸入的密碼不一致';
+            errEl.classList.remove('hidden');
+            return;
+          }
+
+          accounts[username] = { passwordHash: pwHash, createdAt: Date.now() };
+          saveAccounts(accounts);
+
+          const keepGuest = document.getElementById('migrateGuestCheckbox').checked;
+          activeUsername = username;
+          safeStorage.set(SESSION_KEY, username);
+
+          if (!keepGuest) {
+            resetStateToDefaults(false);
+          }
+          saveState();
+          updateAuthHeaderBadge();
+          render();
+          closeAuthModal();
+          showToast(`歡迎 @${username}，已建立匿名帳號並登入`);
+        } else {
+          const acc = accounts[username];
+          if (!acc) {
+            errEl.textContent = localStorageAvailable
+              ? '找不到此匿名帳號，請確認代號或先切換到「註冊匿名帳號」建立'
+              : '預覽環境未保留跨次開啟的本機儲存，請重新註冊匿名帳號或匯入備份';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          if (acc.passwordHash !== pwHash) {
+            errEl.textContent = '密碼錯誤，請再試一次';
+            errEl.classList.remove('hidden');
+            return;
+          }
+          activeUsername = username;
+          safeStorage.set(SESSION_KEY, username);
+          loadState();
+          render();
+          closeAuthModal();
+          showToast(`已登入 @${username}`);
+        }
+      });
+
+      document.getElementById('logoutBtn').addEventListener('click', () => {
+        activeUsername = null;
+        safeStorage.remove(SESSION_KEY);
+        loadState();
+        render();
+        closeAuthModal();
+        showToast('已登出帳號');
+      });
+
+      document.getElementById('deleteAccountBtn').addEventListener('click', () => {
+        const btn = document.getElementById('deleteAccountBtn');
+        if (!deleteAccountConfirmPending) {
+          deleteAccountConfirmPending = true;
+          btn.textContent = '再點一次確認永久刪除';
+          return;
+        }
+        if (activeUsername) {
+          const accounts = getAccounts();
+          delete accounts[activeUsername];
+          saveAccounts(accounts);
+          safeStorage.remove(`tri_slot_user_data_${activeUsername}`);
+          safeStorage.remove(SESSION_KEY);
+          activeUsername = null;
+          loadState();
+          render();
+          closeAuthModal();
+          showToast('已刪除該匿名帳號與資料');
+        }
+      });
+
+      document.getElementById('exportDataBtn').addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `calendar_backup_${activeUsername || 'guest'}_${formatDateISO(new Date())}.json`;
+        a.click();
+        URL.revokeObjectURL(url);
+        showToast('已匯出行程備份檔');
+      });
+
+      document.getElementById('importDataInput').addEventListener('change', (e) => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = (ev) => {
+          try {
+            const parsed = JSON.parse(ev.target.result);
+            if (Array.isArray(parsed.slots) && parsed.slots.length === 3 && Array.isArray(parsed.tasks)) {
+              state = { ...state, ...parsed };
+              saveState();
+              render();
+              closeAuthModal();
+              showToast('已成功還原備份資料');
+            } else {
+              showToast('備份檔案格式不正確');
+            }
+          } catch (err) {
+            showToast('無法讀取備份檔案');
+          }
+        };
+        reader.readAsText(file);
+        e.target.value = '';
+      });
+
+      [taskModal, slotSettingsModal, themeModal, authModal].forEach(modal => {
+        modal.addEventListener('click', (e) => {
+          if (e.target === modal) {
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+          }
+        });
+      });
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') {
+          closeTaskModal();
+          closeSlotSettingsModal();
+          closeThemeModal();
+          closeAuthModal();
+        }
+      });
+
+      window.addEventListener('beforeunload', () => saveState());
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') saveState();
+      });
+
+      loadState();
+      render();
+      updateAutoSaveIndicator(true);
+    })();
+  </script>
+</body>
+</html>
